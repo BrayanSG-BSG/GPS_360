@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">My Application</string>
+    <string name="titulo">GPS 360</string>
+    <string name="btn_inicio">Ingresar</string>
+    <string name="iniciar_sesion">Iniciar Sesión</string>
 </resources>
