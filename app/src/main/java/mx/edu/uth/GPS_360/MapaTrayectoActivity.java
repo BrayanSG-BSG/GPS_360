@@ -60,6 +60,13 @@ public class MapaTrayectoActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+
+        org.osmdroid.config.IConfigurationProvider config = Configuration.getInstance();
+        config.setUserAgentValue("MiAppRutaPro/1.0 (Android OS)");
+        // 2. FORZAR RUTA DE CACHÉ INTERNA LIMPIA
+        config.setOsmdroidBasePath(getCacheDir());
+        config.setOsmdroidTileCache(getCacheDir());
+
         super.onCreate(savedInstanceState);
         Configuration.getInstance().load(this, PreferenceManager.getDefaultSharedPreferences(this));
         Configuration.getInstance().setUserAgentValue(getPackageName());
