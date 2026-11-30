@@ -59,6 +59,10 @@ public class MenuActivity extends AppCompatActivity {
 
         if (username != null && password != null) {
             Toast.makeText(this, "Sesión iniciada: " + username, Toast.LENGTH_LONG).show();
+
         }
+
+        findViewById(R.id.cardTrayectos).setOnClickListener(v ->
+                startActivity(new Intent(MenuActivity.this, ListaTrayectosActivity.class)));
     }
 }
