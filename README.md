@@ -15,3 +15,4 @@ Lista de mejoras:
 * Módulo Mapa: Se agrego un botón personalizado para centrar el trayecto en caso de perderse en el mapa. También se agrego un diseño personalizado de los marcadores de inicio y fin del trayecto. Finalmente se agrego un fila que muestra tres celdas con información del trayecto (Distancia, Duración y Puntos).  
 * Módulo Gestión: El mapa muestra la distancia, la duración, los puntos del trayecto y la opción para eliminarlo; tras las modificaciones anteriores, presentaba fallos al renderizarse, por lo que se agregaron ajustes en el código para restablecer su correcta visualización.
 * Módulo Diseño General: Se aplicó un rediseño integral en todas las pantallas con paletas de colores renovadas, tipografía y títulos más claros, y una estructura visual más limpia y coherente.
+[Ver documento de capturas](Capturas_GPS360_nuevas.docx)
