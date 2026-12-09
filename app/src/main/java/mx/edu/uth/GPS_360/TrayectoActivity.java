@@ -13,6 +13,7 @@ import android.widget.Chronometer;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.Intent;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -164,26 +165,40 @@ public class TrayectoActivity extends AppCompatActivity {
 
     //el metodo iniciarCaptura
     @SuppressLint("MissingPermission")
-    private void iniciarCaptura(){
-        clienteUbicacion.requestLocationUpdates(locationRequest, locationCallback, Looper.getMainLooper());
+    private void iniciarCaptura() {
+
+        Intent servicio = new Intent(this, CapturaService.class);
+
+        servicio.putExtra("usuario", username);
+        servicio.putExtra("trayecto", trayecto);
+
+        ContextCompat.startForegroundService(this, servicio);
+
         capturando = true;
         pausado = false;
         tiempoPausado = 0;
         puntosEnviados = 0;
+
         etTrayecto.setEnabled(false);
         btnCaptura.setText("Detener Captura");
         btnPausa.setEnabled(true);
         btnPausa.setText("Pausar Captura");
+
         cronometro.setBase(SystemClock.elapsedRealtime());
         cronometro.start();
+
         tvEstado.setText("Capturando... esperando la primera coordenada");
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     private void pausarCaptura() {
-        clienteUbicacion.removeLocationUpdates(locationCallback);
+
+        Intent servicio = new Intent(this, CapturaService.class);
+        servicio.setAction("PAUSAR");
+        startService(servicio);
+
         tiempoPausado = SystemClock.elapsedRealtime() - cronometro.getBase();
         cronometro.stop();
+
         pausado = true;
         btnPausa.setText("Reanudar Captura");
         tvEstado.setText("Captura pausada");
@@ -191,27 +206,39 @@ public class TrayectoActivity extends AppCompatActivity {
 
     @SuppressLint("MissingPermission")
     private void reanudarCaptura() {
-        clienteUbicacion.requestLocationUpdates(locationRequest, locationCallback, Looper.getMainLooper());
+
+        Intent servicio = new Intent(this, CapturaService.class);
+        servicio.setAction("REANUDAR");
+        startService(servicio);
+
         cronometro.setBase(SystemClock.elapsedRealtime() - tiempoPausado);
         cronometro.start();
+
         pausado = false;
         btnPausa.setText("Pausar Captura");
-        tvEstado.setText("Capturando... puntos enviados: " + puntosEnviados);
+        tvEstado.setText("Capturando...");
     }
 
     //El metodo de detenerCaptura
-    private void detenerCaptura(){
-        clienteUbicacion.removeLocationUpdates(locationCallback);
+    private void detenerCaptura() {
+
+        Intent servicio = new Intent(this, CapturaService.class);
+        stopService(servicio);
+
         cronometro.stop();
+
         capturando = false;
         pausado = false;
         tiempoPausado = 0;
+
         etTrayecto.setEnabled(true);
         btnCaptura.setText("Iniciar Captura");
+
         btnPausa.setEnabled(false);
         btnPausa.setText("Pausar Captura");
-        tvEstado.setText("Captura detenida. Puntos enviados: " + puntosEnviados);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        tvEstado.setText("Captura detenida.");
+
     }
 
     private void enviarCoordenada(double latitud, double longitud) {
@@ -243,11 +270,9 @@ public class TrayectoActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onDestroy(){
+    protected void onDestroy() {
         super.onDestroy();
-        if(capturando){
-            clienteUbicacion.removeLocationUpdates(locationCallback);
-        }
+
         if (cronometro != null) {
             cronometro.stop();
         }
