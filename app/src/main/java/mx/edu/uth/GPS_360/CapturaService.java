@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -41,96 +42,62 @@ public class CapturaService extends Service {
     private static final long INTERVALO_MS = 10000;
 
     private NotificationManager manager;
-
     private FusedLocationProviderClient clienteUbicacion;
-    private LocationRequest locationRequest;
     private LocationCallback locationCallback;
 
     private String usuario;
     private String trayecto;
-
     private int puntosEnviados = 0;
-    private boolean pausado = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
-
         manager = getSystemService(NotificationManager.class);
-
         crearCanal();
-
-        clienteUbicacion =
-                LocationServices.getFusedLocationProviderClient(this);
+        clienteUbicacion = LocationServices.getFusedLocationProviderClient(this);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-
-        if (intent == null) {
-            stopSelf();
-            return START_NOT_STICKY;
+        if (intent != null) {
+            usuario = intent.getStringExtra("usuario");
+            trayecto = intent.getStringExtra("trayecto");
         }
 
-        String accion = intent.getAction();
-
-        if ("PAUSAR".equals(accion)) {
-            pausado = true;
-
-            if (clienteUbicacion != null && locationCallback != null) {
-                clienteUbicacion.removeLocationUpdates(locationCallback);
-            }
-
-            actualizarNotificacion();
-            return START_NOT_STICKY;
-        }
-
-        if ("REANUDAR".equals(accion)) {
-            pausado = false;
-            iniciarActualizaciones();
-            actualizarNotificacion();
-            return START_NOT_STICKY;
-        }
-
-        usuario = intent.getStringExtra("usuario");
-        trayecto = intent.getStringExtra("trayecto");
-
-        if (usuario == null || trayecto == null ||
-                usuario.trim().isEmpty() || trayecto.trim().isEmpty()) {
+        if (usuario == null || trayecto == null
+                || usuario.trim().isEmpty() || trayecto.trim().isEmpty()) {
             stopSelf();
             return START_NOT_STICKY;
         }
 
         puntosEnviados = 0;
-        pausado = false;
 
+        Notification notificacion = crearNotificacion();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                     NOTIFICACION_ID,
-                    crearNotificacion(),
+                    notificacion,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
             );
         } else {
-            startForeground(NOTIFICACION_ID, crearNotificacion());
+            startForeground(NOTIFICACION_ID, notificacion);
         }
 
         iniciarActualizaciones();
 
-        return START_NOT_STICKY;
+        return START_REDELIVER_INTENT;
     }
+
     private void iniciarActualizaciones() {
+        boolean permisoFino = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED;
 
-        boolean permisoFino =
-                ContextCompat.checkSelfPermission(
-                        this,
-                        Manifest.permission.ACCESS_FINE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED;
-
-        boolean permisoAproximado =
-                ContextCompat.checkSelfPermission(
-                        this,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED;
+        boolean permisoAproximado = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED;
 
         if (!permisoFino && !permisoAproximado) {
             Log.e("CAPTURA", "No hay permiso de ubicación");
@@ -138,7 +105,12 @@ public class CapturaService extends Service {
             return;
         }
 
-        locationRequest = new LocationRequest.Builder(
+        // Evita duplicar callbacks si el servicio se inicia de nuevo sin detenerse antes
+        if (locationCallback != null) {
+            clienteUbicacion.removeLocationUpdates(locationCallback);
+        }
+
+        LocationRequest locationRequest = new LocationRequest.Builder(
                 Priority.PRIORITY_HIGH_ACCURACY,
                 INTERVALO_MS
         )
@@ -146,19 +118,11 @@ public class CapturaService extends Service {
                 .build();
 
         locationCallback = new LocationCallback() {
-
             @Override
-            public void onLocationResult(
-                    @NonNull LocationResult locationResult) {
-                if (pausado) return;
-
-                List<Location> ubicaciones =
-                        locationResult.getLocations();
-
+            public void onLocationResult(@NonNull LocationResult locationResult) {
+                List<Location> ubicaciones = locationResult.getLocations();
                 for (Location ubicacion : ubicaciones) {
-
                     if (ubicacion != null) {
-
                         guardarCoordenada(
                                 ubicacion.getLatitude(),
                                 ubicacion.getLongitude()
@@ -169,57 +133,36 @@ public class CapturaService extends Service {
         };
 
         try {
-
             clienteUbicacion.requestLocationUpdates(
                     locationRequest,
                     locationCallback,
-                    getMainLooper()
+                    Looper.getMainLooper()
             );
-
             Log.d("CAPTURA", "Captura GPS iniciada");
-
         } catch (SecurityException e) {
-
             Log.e("CAPTURA", "Permiso de ubicación no disponible", e);
             stopSelf();
         }
     }
 
-    private void guardarCoordenada(
-            double latitud,
-            double longitud) {
-
+    private void guardarCoordenada(double latitud, double longitud) {
         WebApiAdapter.getApiService()
-                .guardarCoordenada(
-                        usuario,
-                        trayecto,
-                        latitud,
-                        longitud
-                )
-                .enqueue(new Callback<CoordenadaResponse>() {
-
+                .guardarCoordenada(usuario, trayecto, latitud, longitud)
+                .enqueue(new Callback<>() {
                     @Override
                     public void onResponse(
                             @NonNull Call<CoordenadaResponse> call,
                             @NonNull Response<CoordenadaResponse> response) {
 
                         CoordenadaResponse body = response.body();
-
                         if (response.isSuccessful()
                                 && body != null
                                 && body.isGuardado()) {
-
                             puntosEnviados++;
-
                             actualizarNotificacion();
-
-                            Log.d("CAPTURA",
-                                    "Puntos enviados: " + puntosEnviados);
-
+                            Log.d("CAPTURA", "Puntos enviados: " + puntosEnviados);
                         } else {
-
-                            Log.e("CAPTURA",
-                                    "Error del servidor: " + response.code());
+                            Log.e("CAPTURA", "Error del servidor: " + response.code());
                         }
                     }
 
@@ -227,50 +170,39 @@ public class CapturaService extends Service {
                     public void onFailure(
                             @NonNull Call<CoordenadaResponse> call,
                             @NonNull Throwable t) {
-
-                        Log.e("CAPTURA",
-                                "Error de conexión: " + t.getMessage());
+                        Log.e("CAPTURA", "Error de conexión: " + t.getMessage());
                     }
                 });
     }
 
     private void crearCanal() {
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-
             NotificationChannel canal = new NotificationChannel(
                     CANAL_ID,
                     "Captura GPS",
                     NotificationManager.IMPORTANCE_LOW
             );
-
-            canal.setDescription(
-                    "Muestra el avance de captura de coordenadas"
-            );
-
+            canal.setDescription("Muestra el avance de captura de coordenadas");
             manager.createNotificationChannel(canal);
         }
     }
 
     private Notification crearNotificacion() {
-
         Intent abrir = new Intent(this, TrayectoActivity.class);
+        abrir.putExtra("usuario", usuario);
+        abrir.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
         PendingIntent pendiente = PendingIntent.getActivity(
                 this,
                 0,
                 abrir,
-                PendingIntent.FLAG_UPDATE_CURRENT |
-                        PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
         return new NotificationCompat.Builder(this, CANAL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentTitle("GPS 360 activo")
-                .setContentText(
-                        trayecto + " · " +
-                                puntosEnviados + " puntos enviados"
-                )
+                .setContentText(trayecto + " · " + puntosEnviados + " puntos enviados")
                 .setContentIntent(pendiente)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -278,23 +210,16 @@ public class CapturaService extends Service {
     }
 
     private void actualizarNotificacion() {
-
-        manager.notify(
-                NOTIFICACION_ID,
-                crearNotificacion()
-        );
+        manager.notify(NOTIFICACION_ID, crearNotificacion());
     }
 
     @Override
     public void onDestroy() {
-
         if (clienteUbicacion != null && locationCallback != null) {
-
             clienteUbicacion.removeLocationUpdates(locationCallback);
+            locationCallback = null;
         }
-
         Log.d("CAPTURA", "Servicio de captura detenido");
-
         super.onDestroy();
     }
 

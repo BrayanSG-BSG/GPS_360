@@ -39,7 +39,7 @@
         android:layout_marginTop="8dp"
         android:autofillHints="name"
         android:ems="10"
-        android:hint="Ej. Casa UTH"
+        android:hint="Ej. Casa-UTH"
         android:inputType="text"
         android:minHeight="48dp"
         app:layout_constraintEnd_toEndOf="parent"
@@ -51,7 +51,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="⚠️ No cierres la app mientras se capturan las coordenadas. Si la cierras, el registro del trayecto se detiene."
+        android:text="La captura continúa en segundo plano aunque minimices la app o bloquees la pantalla. Puedes ver el avance en la notificación."
         android:textSize="14sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -83,22 +83,11 @@
         android:id="@+id/btnCaptura"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="24dp"
         android:text="Iniciar Captura"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/cronometro" />
-
-    <Button
-        android:id="@+id/btnPausa"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:enabled="false"
-        android:text="Pausar Captura"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/btnCaptura" />
 
     <TextView
         android:id="@+id/tvEstado"
@@ -110,17 +99,6 @@
         android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/btnPausa" />
-
-    <TextView
-        android:id="@+id/tvUltimaCoordenada"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:gravity="center"
-        android:textSize="14sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tvEstado" />
+        app:layout_constraintTop_toBottomOf="@+id/btnCaptura" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
