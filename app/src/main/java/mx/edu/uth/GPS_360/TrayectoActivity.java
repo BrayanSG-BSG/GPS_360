@@ -14,6 +14,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.content.Intent;
+import android.os.Build;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -56,6 +57,12 @@ public class TrayectoActivity extends AppCompatActivity {
     private String username;
     private String trayecto;
 
+
+    private final ActivityResultLauncher<String> notificacionesLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestPermission(),
+                    concedido -> validarPermisoUbicacion()
+            );
     private final ActivityResultLauncher<String[]> permisosLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
                     resultado -> {
@@ -147,14 +154,33 @@ public class TrayectoActivity extends AppCompatActivity {
 
     private void validarYComenzar() {
         trayecto = etTrayecto.getText().toString().trim();
+
         if (trayecto.isEmpty()) {
             etTrayecto.setError("Escribe el nombre del trayecto");
             return;
         }
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(this,
+                        Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+
+            notificacionesLauncher.launch(
+                    Manifest.permission.POST_NOTIFICATIONS
+            );
+
+        } else {
+            validarPermisoUbicacion();
+        }
+    }
+
+    private void validarPermisoUbicacion() {
+        if (ContextCompat.checkSelfPermission(this,
+                Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED) {
+
             iniciarCaptura();
+
         } else {
             permisosLauncher.launch(new String[]{
                     Manifest.permission.ACCESS_FINE_LOCATION,
